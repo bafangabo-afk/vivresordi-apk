@@ -1,0 +1,38 @@
+name: Construire l'APK Vivres
+on:
+  workflow_dispatch:
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Copier les bibliothèques d'export (PDF et Word) dans l'application
+        run: |
+          mkdir -p www/libs
+          J=https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js
+          T=https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js
+          Z=https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js
+          curl -fsSL -o www/libs/jspdf.js "$J" && sed -i "s#$J#libs/jspdf.js#" www/index.html || echo "jsPDF non téléchargé"
+          curl -fsSL -o www/libs/autotable.js "$T" && sed -i "s#$T#libs/autotable.js#" www/index.html || echo "autotable non téléchargé"
+          curl -fsSL -o www/libs/jszip.js "$Z" && sed -i "s#$Z#libs/jszip.js#" www/index.html || echo "JSZip non téléchargé"
+      - run: npm install
+      - run: npx cap add android
+      - name: Mettre l'icône de l'application
+        run: find android/app/src/main/res -name 'ic_launcher*.png' -exec cp www/icon-512.png {} \;
+      - run: npx cap sync android
+      - name: Construire l'APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vivres-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
